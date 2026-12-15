@@ -163,6 +163,18 @@ T.test("standalone: the mana bar follows the Arcane Blast bar", function()
   _G.print = realPrint
 end)
 
+T.test("standalone: /abb mana cycles off, above, below", function()
+  local env = boot({})
+  SlashCmdList.ARCANEBLASTBAR("mana")
+  T.eq(ArcaneBlastBarDB.showManaBar, true, "on")
+  T.eq(ArcaneBlastBarDB.manaBarPosition, "top", "above")
+  SlashCmdList.ARCANEBLASTBAR("mana")
+  T.eq(ArcaneBlastBarDB.manaBarPosition, "bottom", "below")
+  SlashCmdList.ARCANEBLASTBAR("mana")
+  T.eq(ArcaneBlastBarDB.showManaBar, false, "off")
+  _G.print = realPrint
+end)
+
 T.test("standalone: other spells, other units and secret IDs are ignored", function()
   local env = boot({})
   env.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 133)

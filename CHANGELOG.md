@@ -5,7 +5,8 @@
 - Mana bar: an optional second bar showing your mana, above or below the Arcane Blast bar (left or right on a
   vertical bar). It follows the bar wherever you put it, eases like the stacks fill, keeps clear of the stack
   blocks, and has its own height, gap, colours and a percent label. Off until you turn it on. EllesmereUI: its
-  own **Mana Bar** options section, and in the live preview.
+  own **Mana Bar** options section, and in the live preview. Without EllesmereUI, `/abb mana` cycles it off,
+  above and below.
 
 ## 1.0.1
 

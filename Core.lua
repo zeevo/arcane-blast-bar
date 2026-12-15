@@ -353,6 +353,21 @@ SlashCmdList.ARCANEBLASTBAR = function(msg)
     print("Arcane Blast Bar: drag the bar, then /abb lock.")
   elseif msg == "lock" then
     setDraggable(false)
+  elseif msg == "mana" then
+    local cfg = ns.DB()
+    -- Cycles the mana bar: off, above the bar, below it. With EllesmereUI, the options page
+    -- sets it directly.
+    if not cfg.showManaBar then
+      cfg.showManaBar, cfg.manaBarPosition = true, "top"
+      print("Arcane Blast Bar: mana bar above. /abb mana again: below, then off.")
+    elseif cfg.manaBarPosition ~= "bottom" then
+      cfg.manaBarPosition = "bottom"
+      print("Arcane Blast Bar: mana bar below. /abb mana again: off.")
+    else
+      cfg.showManaBar = false
+      print("Arcane Blast Bar: mana bar off.")
+    end
+    ns.Refresh()
   elseif msg == "preview" then
     ns.SetPreview("slash", not previewOwners.slash)
   elseif msg == "debug" then
@@ -369,6 +384,6 @@ SlashCmdList.ARCANEBLASTBAR = function(msg)
   elseif ns.OpenOptions and ns.OpenOptions() then
     -- opened EllesmereUI's options on our section
   else
-    print("Arcane Blast Bar: /abb unlock | lock | preview | reset | debug | debug clear")
+    print("Arcane Blast Bar: /abb unlock | lock | mana | preview | reset | debug | debug clear")
   end
 end
