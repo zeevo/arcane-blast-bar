@@ -55,6 +55,16 @@ S.DEFAULTS = {
   -- the blocks' own colour once the stacks reach the Stack Threshold (with Stack Color on)
   pipThresholdR = 0.8, pipThresholdG = 0.1, pipThresholdB = 0.1, pipThresholdA = 1,
   pipBgR = 0.082, pipBgG = 0.082, pipBgB = 0.082, pipBgA = 1,
+  -- mana bar: a second bar above or below, showing the player's mana
+  showManaBar = false,
+  manaBarPosition = "top",     -- top or bottom; on a vertical bar top means left and bottom right
+  manaBarHeight = 8,           -- thickness of the mana bar
+  manaBarGap = 4,              -- gap between the mana bar and the Arcane Blast bar
+  manaFillR = 0.16, manaFillG = 0.45, manaFillB = 0.95, manaFillA = 1, -- mana blue
+  manaBgR = 0, manaBgG = 0, manaBgB = 0, manaBgA = 0.4,
+  showManaText = true,         -- the mana percentage, centred on the mana bar
+  manaTextR = 1, manaTextG = 1, manaTextB = 1, manaTextA = 0.9,
+  manaTextSize = 10,
   -- visibility
   hideWhenInactive = true, onlyInCombat = false,
   -- position (when not anchored through EllesmereUI's Unlock Mode)
@@ -238,6 +248,36 @@ function S.PipLayout(cfg, n)
   return L
 end
 
+-- Where the mana bar goes. Returns nil when it is off, else its anchor on the bar (point of the
+-- mana bar, relPoint of the bar, x, y), its thickness and gap, and the side it is on ("top",
+-- "bottom", "left" or "right"; a vertical bar's sides are left and right). When the stack blocks
+-- and the mana bar would sit on the same side, the mana bar moves further out, clear of them.
+function S.ManaLayout(cfg, n)
+  if not cfg.showManaBar then return nil end
+  local vertical = cfg.verticalOrientation
+  local thick = math.max(2, cfg.manaBarHeight or 8)
+  local gap = math.max(0, cfg.manaBarGap or 0)
+  local below = cfg.manaBarPosition == "bottom"
+  local side = vertical and ((not below) and "left" or "right") or ((not below) and "top" or "bottom")
+  local pip = S.PipLayout(cfg, n or 4)
+  if pip then
+    local pipSide = vertical and ((cfg.pipPosition ~= "bottom") and "left" or "right")
+      or ((cfg.pipPosition ~= "bottom") and "top" or "bottom")
+    if pipSide == side then
+      gap = gap + math.max(0, cfg.pipOffset or 0) + (vertical and pip.w or pip.h)
+    end
+  end
+  local L = { thickness = thick, gap = gap, side = side }
+  if vertical then
+    L.point, L.relPoint = (not below) and "RIGHT" or "LEFT", (not below) and "LEFT" or "RIGHT"
+    L.x, L.y = (not below) and -gap or gap, 0
+  else
+    L.point, L.relPoint = (not below) and "BOTTOM" or "TOP", (not below) and "TOP" or "BOTTOM"
+    L.x, L.y = 0, (not below) and gap or -gap
+  end
+  return L
+end
+
 -- Where a text is really drawn: "none" when its show flag is off, and no name on a vertical
 -- bar (as Bar.ApplyStyle draws them).
 function S.TextPositions(cfg)
@@ -264,6 +304,19 @@ function S.Extents(cfg, n)
   local name, timer, stacks = S.TextPositions(cfg)
   if name == "top" or timer == "top" or stacks == "top" then t = t + S.TEXT_ROOM end
   if name == "bottom" or timer == "bottom" or stacks == "bottom" then b = b + S.TEXT_ROOM end
+  local M = S.ManaLayout(cfg, n)
+  if M then
+    local reach = M.gap + M.thickness
+    if M.side == "left" then
+      l = math.max(l, reach)
+    elseif M.side == "right" then
+      r = math.max(r, reach)
+    elseif M.side == "top" then
+      t = math.max(t, reach)
+    else
+      b = math.max(b, reach)
+    end
+  end
   return l, r, t, b
 end
 

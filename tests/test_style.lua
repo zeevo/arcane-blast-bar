@@ -177,3 +177,57 @@ T.test("Extents: blocks, texts that are drawn, never negative", function()
   l, r, t, b = S.Extents(cfg, 4)
   T.eq(t, S.TEXT_ROOM, "stacks above take room")
 end)
+
+T.test("ManaLayout: off, above and below the bar", function()
+  local cfg = S.InitDB({ pipStyle = "none" })
+  T.eq(S.ManaLayout(cfg, 4), nil, "off by default")
+  cfg.showManaBar = true
+  local L = S.ManaLayout(cfg, 4)
+  T.eq(L.point, "BOTTOM"); T.eq(L.relPoint, "TOP"); T.eq(L.y, 4, "gap above")
+  T.eq(L.side, "top"); T.eq(L.thickness, 8, "default thickness")
+  cfg.manaBarPosition, cfg.manaBarGap = "bottom", 6
+  L = S.ManaLayout(cfg, 4)
+  T.eq(L.point, "TOP"); T.eq(L.relPoint, "BOTTOM"); T.eq(L.y, -6, "gap below")
+  T.eq(L.side, "bottom")
+end)
+
+T.test("ManaLayout: a vertical bar's sides are left and right", function()
+  local cfg = S.InitDB({ showManaBar = true, verticalOrientation = true, pipStyle = "none" })
+  local L = S.ManaLayout(cfg, 4)
+  T.eq(L.point, "RIGHT"); T.eq(L.relPoint, "LEFT"); T.eq(L.x, -4, "left of the bar")
+  T.eq(L.side, "left")
+  cfg.manaBarPosition = "bottom"
+  L = S.ManaLayout(cfg, 4)
+  T.eq(L.point, "LEFT"); T.eq(L.relPoint, "RIGHT"); T.eq(L.x, 4, "right of the bar")
+  T.eq(L.side, "right")
+end)
+
+T.test("ManaLayout: clear of the stack blocks on the same side", function()
+  local cfg = S.InitDB({ showManaBar = true }) -- pips on top: offset 2, height 6
+  local L = S.ManaLayout(cfg, 4)
+  T.eq(L.y, 12, "pushed clear of the blocks: 2 + 6 + the 4 gap")
+  cfg.pipPosition = "bottom"
+  L = S.ManaLayout(cfg, 4)
+  T.eq(L.y, 4, "blocks below: the mana bar keeps its own gap")
+  cfg.verticalOrientation, cfg.pipPosition = true, "bottom" -- blocks right, mana left
+  L = S.ManaLayout(cfg, 4)
+  T.eq(L.x, -4, "opposite sides keep their gaps")
+  cfg.pipStyle = "none"
+  T.eq(S.ManaLayout(cfg, 4).x, -4, "no blocks: the gap stands")
+end)
+
+T.test("Extents: the mana bar reaches past its edge", function()
+  local cfg = S.InitDB({ showManaBar = true, pipStyle = "none" })
+  local l, r, t, b = S.Extents(cfg, 4)
+  T.eq(t, 12, "gap + thickness above"); T.eq(b, 0, "nothing below"); T.eq(l + r, 0, "no sides")
+  cfg.manaBarPosition = "bottom"
+  l, r, t, b = S.Extents(cfg, 4)
+  T.eq(b, 12, "below"); T.eq(t, 0, "nothing above")
+  cfg.verticalOrientation = true
+  l, r, t, b = S.Extents(cfg, 4)
+  T.eq(r, 12, "vertical: right of the bar"); T.eq(l, 0, "nothing left")
+  -- With the blocks on the same side, the extents take the further of the two.
+  cfg.verticalOrientation, cfg.pipStyle, cfg.manaBarPosition = false, "modern", "top"
+  l, r, t, b = S.Extents(cfg, 4)
+  T.eq(t, 20, "the mana bar clears the blocks and takes the bigger room")
+end)

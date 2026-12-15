@@ -77,6 +77,16 @@ function Bar.New(name, parent)
     f.pips.blocks[i] = f.pips:CreateTexture(nil, "ARTWORK")
   end
 
+  -- The mana bar: a second, thinner bar above or below this one, showing the player's mana.
+  -- A child of the frame, so it follows the bar everywhere it goes and hides with it.
+  f.mana = CreateFrame("StatusBar", nil, f)
+  f.mana:SetMinMaxValues(0, 1)
+  f.mana:SetValue(0)
+  f.mana.bg = f.mana:CreateTexture(nil, "BACKGROUND")
+  f.mana.bg:SetAllPoints(f.mana)
+  f.mana.text = newText(f.mana)
+  f.mana:Hide()
+
   return f
 end
 
@@ -250,6 +260,33 @@ function Bar.ApplyStyle(cfg, maxStacks, fr)
 
   layoutPips(fr, cfg, maxStacks)
 
+  -- The mana bar (Settings.ManaLayout does the maths): its own colour, size, gap and text,
+  -- anchored to the bar's edge so it follows the bar everywhere.
+  local mana = fr.mana
+  mana:ClearAllPoints()
+  local M = ns.Settings.ManaLayout(cfg, maxStacks)
+  if M then
+    mana:Show()
+    if vertical then
+      mana:SetSize(M.thickness, h)
+    else
+      mana:SetSize(w, M.thickness)
+    end
+    mana:SetPoint(M.point, fr, M.relPoint, M.x, M.y)
+    mana:SetOrientation(vertical and "VERTICAL" or "HORIZONTAL")
+    mana.bg:SetColorTexture(cfg.manaBgR, cfg.manaBgG, cfg.manaBgB, cfg.manaBgA)
+    mana:SetStatusBarTexture(ns.Media.Texture(cfg.texture))
+    mana:SetStatusBarColor(cfg.manaFillR, cfg.manaFillG, cfg.manaFillB, cfg.manaFillA)
+    ns.Media.Font(mana.text, cfg.manaTextSize)
+    mana.text:SetTextColor(cfg.manaTextR, cfg.manaTextG, cfg.manaTextB, cfg.manaTextA)
+    mana.text:ClearAllPoints()
+    mana.text:SetPoint("CENTER", mana, "CENTER")
+    mana.text:SetJustifyH("CENTER")
+    if cfg.showManaText then mana.text:Show() else mana.text:Hide() end
+  else
+    mana:Hide()
+  end
+
   -- Keep the blocks and outside texts on screen too when the bar is clamped to it.
   local l, r, t, b = ns.Settings.Extents(cfg, maxStacks)
   fr:SetClampRectInsets(-l, r, t, -b)
@@ -260,7 +297,29 @@ end
 -- Forgets the last drawn stack count, so the next draw snaps instead of easing from it.
 function Bar.Forget(fr)
   fr = fr or main
-  if fr then fr._lastStacks = nil end
+  if fr then
+    fr._lastStacks = nil
+    if fr.mana then fr.mana._lastValue = nil end
+  end
+end
+
+-- Sets the mana bar's fill (value of max) and its percent text. Eases from the previous value
+-- like the main bar's smooth stacks. fr: the bar (the on-screen one when nil).
+function Bar.SetMana(fr, value, max, text)
+  fr = fr or main
+  if not fr or not fr.mana then return end
+  if fr.mana._lastMax ~= max then
+    fr.mana:SetMinMaxValues(0, max)
+    fr.mana._lastMax = max
+  end
+  local interp = Enum and Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut
+  if interp and fr.mana._lastValue ~= nil then
+    fr.mana:SetValue(value, interp)
+  else
+    fr.mana:SetValue(value)
+  end
+  fr.mana._lastValue = value
+  fr.mana.text:SetText(text or "")
 end
 
 -- Draws one state. v comes from Settings.BarValues. fr: the bar (the on-screen one when nil).

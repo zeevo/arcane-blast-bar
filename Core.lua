@@ -50,6 +50,43 @@ end
 ns.PreviewState = previewState
 function ns.DefaultName() return defaultName end
 
+-- Mana ----------------------------------------------------------------------
+-- The optional mana bar: a child of the bar's frame, so it follows the bar everywhere it goes
+-- and hides with it. Mana changes between casts too (regen, drinking), so while the bar shows
+-- the mana bar ticks on its own, alongside the event reads.
+
+local manaType = Enum and Enum.PowerType and Enum.PowerType.Mana or 0
+local manaAccum = 0
+local MANA_TICK = 0.25
+local manaTicker = CreateFrame("Frame")
+ns.manaTicker = manaTicker
+
+-- The player's mana, or nil when it can't be read (a secret value, or no mana).
+local function manaState()
+  if not (UnitPower and UnitPowerMax) then return nil end
+  local cur, max = UnitPower("player", manaType), UnitPowerMax("player", manaType)
+  if isSecret(cur) or isSecret(max) or not max or max <= 0 then return nil end
+  if cur > max then cur = max end
+  if cur < 0 then cur = 0 end
+  return cur, max
+end
+
+function ns.UpdateMana()
+  local cfg = ns.DB()
+  local fr = Bar.frame
+  if not cfg or not cfg.showManaBar or not fr or not fr:IsShown() then return end
+  local cur, max = manaState()
+  if not cur then return end
+  Bar.SetMana(fr, cur, max, math.floor(cur / max * 100 + 0.5) .. "%")
+end
+
+local function manaOnUpdate(_, elapsed)
+  manaAccum = manaAccum + elapsed
+  if manaAccum < MANA_TICK then return end
+  manaAccum = 0
+  ns.UpdateMana()
+end
+
 local textElapsed = 0
 local function render(force)
   local cfg = ns.DB()
@@ -81,6 +118,16 @@ local function render(force)
     if not core:GetScript("OnUpdate") then core:SetScript("OnUpdate", ns.OnUpdate) end
   elseif core:GetScript("OnUpdate") then
     core:SetScript("OnUpdate", nil)
+  end
+  -- The mana bar ticks while the bar shows: mana regenerates between casts, when the stack
+  -- model has nothing left to count down.
+  if show and cfg.showManaBar then
+    if not manaTicker:GetScript("OnUpdate") then
+      manaTicker:SetScript("OnUpdate", manaOnUpdate)
+      ns.UpdateMana()
+    end
+  elseif manaTicker:GetScript("OnUpdate") then
+    manaTicker:SetScript("OnUpdate", nil)
   end
 end
 ns.Render = render
@@ -215,6 +262,10 @@ function handlers.UNIT_AURA(unit, info)
   render(true)
 end
 
+function handlers.UNIT_POWER_UPDATE(unit)
+  if unit == "player" then ns.UpdateMana() end
+end
+
 function handlers.PLAYER_REGEN_DISABLED()
   inCombat = true
   if Debug.enabled then Debug.Event("combat on", tracker, now()) end
@@ -243,6 +294,7 @@ end
 local function registerGameEvents()
   core:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
   core:RegisterUnitEvent("UNIT_AURA", "player")
+  core:RegisterUnitEvent("UNIT_POWER_UPDATE", "player")
   core:RegisterEvent("PLAYER_REGEN_DISABLED")
   core:RegisterEvent("PLAYER_REGEN_ENABLED")
   core:RegisterEvent("PLAYER_DEAD")

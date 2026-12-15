@@ -69,6 +69,8 @@ local function setupGame(env)
     GetSpellName = function(id) return env.names[id] end,
     GetSpellTexture = function() return 135735 end,
   }
+  _G.UnitPower = function() return env.mana and env.mana.cur end
+  _G.UnitPowerMax = function() return env.mana and env.mana.max end
   env.timers = {}
   _G.C_Timer = { After = function(_, fn) env.timers[#env.timers + 1] = fn end }
   _G.Enum = { StatusBarInterpolation = { ExponentialEaseOut = 1 } }
@@ -84,7 +86,7 @@ end
 local FILES = { "Tracker.lua", "Settings.lua", "Bar.lua", "Debug.lua", "Core.lua", "EllesmereUIPlugin.lua" }
 
 local function boot(opts)
-  local env = { now = 1000, class = opts.class or "MAGE", combat = false, names = { [400574] = "Arcane Blast", [1239700] = "Arcane Blast", [133] = "Fireball" }, SECRET = {}, printed = {} }
+  local env = { now = 1000, class = opts.class or "MAGE", combat = false, names = { [400574] = "Arcane Blast", [1239700] = "Arcane Blast", [133] = "Fireball" }, SECRET = {}, printed = {}, mana = { cur = 5000, max = 10000 } }
   setupGame(env)
   if opts.eui then _G.EllesmereUI = opts.eui end
   local ns = {}
@@ -123,6 +125,41 @@ T.test("standalone: casts show the bar with stacks and time", function()
   env.ns.OnUpdate(nil, 0.05)
   T.eq(fr.shown, false, "gone at 18 s")
   T.eq(env.ns.core:GetScript("OnUpdate"), nil, "stops ticking")
+  _G.print = realPrint
+end)
+
+T.test("standalone: the mana bar follows the Arcane Blast bar", function()
+  local env = boot({})
+  ArcaneBlastBarDB.showManaBar = true
+  env.ns.Refresh()
+  local fr = env.ns.Bar.frame
+  T.eq(fr.shown, false, "hidden at 0 stacks")
+  T.eq(env.ns.manaTicker:GetScript("OnUpdate"), nil, "no ticking while hidden")
+  env.fire("UNIT_SPELLCAST_SUCCEEDED", "player", "g", 400574)
+  env.runTimers()
+  T.eq(fr.shown, true, "shown after a cast")
+  T.eq(fr.mana.value, 5000, "mana fill")
+  T.eq(fr.mana.max, 10000, "mana max")
+  T.eq(fr.mana.text.text, "50%", "percent text")
+  T.eq(env.ns.manaTicker:GetScript("OnUpdate") ~= nil, true, "ticking while shown")
+  local lastInterp
+  fr.mana.SetValue = function(self, v, interp) self.value, lastInterp = v, interp end
+  env.mana.cur = 2500
+  env.fire("UNIT_POWER_UPDATE", "player")
+  T.eq(fr.mana.value, 2500, "power update redraws")
+  T.eq(fr.mana.text.text, "25%", "percent text follows")
+  T.eq(lastInterp, 1, "eases from the previous value")
+  env.mana.cur = env.SECRET
+  env.fire("UNIT_POWER_UPDATE", "player")
+  T.eq(fr.mana.value, 2500, "a secret value is kept, not drawn")
+  env.mana.cur = 12000
+  env.fire("UNIT_POWER_UPDATE", "player")
+  T.eq(fr.mana.value, 10000, "over max is clamped")
+  T.eq(fr.mana.text.text, "100%", "and its text")
+  env.now = env.now + 19
+  env.ns.OnUpdate(nil, 0.05)
+  T.eq(fr.shown, false, "the bar hides at the window's end")
+  T.eq(env.ns.manaTicker:GetScript("OnUpdate"), nil, "the mana ticker stops with it")
   _G.print = realPrint
 end)
 

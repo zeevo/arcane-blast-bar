@@ -105,6 +105,12 @@ local function drawPreview()
   local cfg = DB()
   local stacks, left, total = ns.PreviewState(GetTime())
   Bar.Draw(cfg, S.BarValues(cfg, stacks, left, total, ns.Tracker.MAX_STACKS), stacks, ns.DefaultName(), previewBar)
+  -- The preview's mana drains from full to a quarter over 6 s and loops, so the bar and its
+  -- easing show in the page header too.
+  if cfg.showManaBar then
+    local pct = 1 - 0.75 * ((GetTime() % 6) / 6)
+    Bar.SetMana(previewBar, pct, 1, math.floor(pct * 100 + 0.5) .. "%")
+  end
 end
 
 local function layoutPreview()
@@ -177,6 +183,9 @@ local PIP_STYLE_ORDER = { "none", "modern" }
 local PIP_POS_H = { top = "Top", bottom = "Bottom" }
 local PIP_POS_V = { top = "Left", bottom = "Right" }
 local PIP_POS_ORDER = { "top", "bottom" }
+local MANA_POS_H = { top = "Above", bottom = "Below" }
+local MANA_POS_V = { top = "Left", bottom = "Right" }
+local MANA_POS_ORDER = { "top", "bottom" }
 local STRATA_ORDER = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG" }
 local STRATA = { BACKGROUND = "Background", LOW = "Low", MEDIUM = "Medium", HIGH = "High", DIALOG = "Dialog" }
 
@@ -297,6 +306,11 @@ local function pipsOnly(cfg)
     "Only used when Enable Stack Blocks is set to Modern.")
 end
 
+local function manaOnly(cfg)
+  return onlyWhen(cfg, function() return not DB().showManaBar end,
+    "Only used when Enable Mana Bar is on.")
+end
+
 local function row(W, parent, y, left, right)
   local _, h = W:DualRow(parent, y, left, right or blank())
   return y - h
@@ -411,6 +425,32 @@ local function buildPage(_, parent, yOffset)
       function() local c = DB(); return c.pipStyle == "none" or not c.stackThresholdEnabled end,
       "Only used when Stack Color (under Colors) is on: the blocks change to this colour at its Stack Threshold."),
     nil)
+
+  y = header(W, parent, y, "MANA BAR")
+  y = row(W, parent, y,
+    { type = "toggle", text = "Enable Mana Bar",
+      tooltip = "A second bar showing your mana, above or below the Arcane Blast bar.",
+      getValue = function() return DB().showManaBar end,
+      setValue = function(v) DB().showManaBar = v and true or false; changed(); refreshPage() end },
+    manaOnly({ type = "dropdown", text = "Position",
+      values = vertical and MANA_POS_V or MANA_POS_H, order = MANA_POS_ORDER,
+      tooltip = "Where the mana bar sits, relative to the Arcane Blast bar. It keeps clear of the stack blocks.",
+      getValue = function() return DB().manaBarPosition end,
+      setValue = function(v) DB().manaBarPosition = v; changed() end }))
+  y = row(W, parent, y,
+    manaOnly(slider("Height", "manaBarHeight", 4, 40, 1, "The thickness of the mana bar.")),
+    manaOnly(slider("Distance From Bar", "manaBarGap", 0, 20, 1,
+      "The gap between the mana bar and the Arcane Blast bar.")))
+  y = row(W, parent, y,
+    manaOnly(color("Fill Color", "manaFill", true)),
+    manaOnly(color("Background Color", "manaBg", true)))
+  y = row(W, parent, y,
+    manaOnly({ type = "toggle", text = "Show Percent Text",
+      tooltip = "The mana percentage, centred on the mana bar.",
+      getValue = function() return DB().showManaText end,
+      setValue = function(v) DB().showManaText = v and true or false; changed() end }),
+    manaOnly(slider("Percent Text Size", "manaTextSize", 6, 24, 1)))
+  y = row(W, parent, y, manaOnly(color("Percent Text Color", "manaText", true)), nil)
 
   y = header(W, parent, y, "TEXT")
   y = row(W, parent, y, color("Name Text Color", "nameText", true), slider("Name Text Size", "nameSize", 6, 32, 1))

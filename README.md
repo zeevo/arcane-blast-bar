@@ -11,6 +11,15 @@ bar, the way other classes see their resources.
 - It works in combat: each Arcane Blast cast adds a stack, and the aura corrects the count whenever the game lets
   addons read it.
 
+## Mana bar
+
+An optional second bar showing your mana, above or below the Arcane Blast bar (left or right on a vertical bar).
+It follows the bar wherever you put it, eases like the stacks fill, keeps clear of the stack blocks, and has its
+own height, gap, colours and a percent label.
+
+- **EllesmereUI**: the **Mana Bar** section of the addon's options page, and in the live preview.
+- Off until you turn it on, like everything new after the first release.
+
 ## EllesmereUI
 
 EllesmereUI is optional. With it installed, Arcane Blast Bar:
